@@ -37,9 +37,9 @@ struct Guarded {
     void write(const T &v) noexcept {
         std::size_t s = seq_.load(std::memory_order_relaxed);
         seq_.store(s + 1, std::memory_order_release);  // Odd = write in progress
-        std::atomic_signal_fence(std::memory_order_acq_rel);
+        std::atomic_thread_fence(std::memory_order_seq_cst);
         value_ = v;
-        std::atomic_signal_fence(std::memory_order_acq_rel);
+        std::atomic_signal_fence(std::memory_order_release);
         seq_.store(s + 2, std::memory_order_release);  // Even = write complete
     }
 
@@ -49,9 +49,9 @@ struct Guarded {
         std::size_t s1, s2;
         do {
             s1 = seq_.load(std::memory_order_acquire);
-            std::atomic_signal_fence(std::memory_order_acq_rel);
+            std::atomic_signal_fence(std::memory_order_acquire);
             copy = value_;
-            std::atomic_signal_fence(std::memory_order_acq_rel);
+            std::atomic_thread_fence(std::memory_order_acquire);
             s2 = seq_.load(std::memory_order_acquire);
         } while (s1 != s2 || s1 & 1);
         return copy;
@@ -62,9 +62,9 @@ struct Guarded {
         std::size_t s1 = seq_.load(std::memory_order_acquire);
         if (s1 & 1) return std::nullopt;
 
-        std::atomic_signal_fence(std::memory_order_acq_rel);
+        std::atomic_signal_fence(std::memory_order_acquire);
         T copy = value_;
-        std::atomic_signal_fence(std::memory_order_acq_rel);
+        std::atomic_thread_fence(std::memory_order_acquire);
 
         std::size_t s2 = seq_.load(std::memory_order_acquire);
         if (s1 != s2) return std::nullopt;
